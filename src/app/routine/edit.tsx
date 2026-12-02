@@ -2,7 +2,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { DEFAULT_SETS } from '../../lib/defaults';
 import { uid } from '../../lib/id';
+import { exerciseHistory } from '../../lib/stats';
 import { itemsFromWorkout } from '../../lib/routines';
 import type { RoutineItem } from '../../lib/types';
 import { useData, useExerciseMap } from '../../store/DataProvider';
@@ -106,7 +108,11 @@ export default function RoutineEditScreen() {
       <ExercisePicker
         visible={pickerOpen}
         onClose={() => setPickerOpen(false)}
-        onPick={(e) => setItems((l) => [...l, { id: uid(), exerciseId: e.id, sets: 3 }])}
+        onPick={(e) => {
+          // 마지막으로 기록한 세트 수를 기억해서 사용 (없으면 기본 3세트)
+          const last = exerciseHistory(data.workouts, e.id).at(-1);
+          setItems((l) => [...l, { id: uid(), exerciseId: e.id, sets: last?.sets.length || DEFAULT_SETS }]);
+        }}
       />
     </View>
   );

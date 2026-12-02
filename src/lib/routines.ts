@@ -1,3 +1,4 @@
+import { defaultRepsFor } from './defaults';
 import { uid } from './id';
 import { isCounted } from './stats';
 import type { Category, Exercise, Routine, RoutineItem, SetEntry, Workout, WorkoutExercise } from './types';
@@ -23,7 +24,7 @@ export function exercisesFromRoutine(routine: Routine, workouts: Workout[], now:
       ...(item.restSeconds ? { restSeconds: item.restSeconds } : {}),
       sets: Array.from({ length: item.sets }, (_, i) => {
         const ref = last[i] ?? last[last.length - 1];
-        return { id: uid(), weight: ref?.weight ?? 0, reps: ref?.reps ?? item.reps ?? 0, done: false };
+        return { id: uid(), weight: ref?.weight ?? 0, reps: ref?.reps ?? item.reps ?? defaultRepsFor(item.exerciseId), done: false };
       }),
     };
   });

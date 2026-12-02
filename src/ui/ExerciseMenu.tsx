@@ -25,6 +25,9 @@ type Props = {
   onMove: (dir: -1 | 1) => void;
   onSwap: () => void;
   onAnalyze: () => void;
+  /** 날짜별 이전 기록 수 (0이면 메뉴 비활성) */
+  historyCount: number;
+  onHistory: () => void;
   onSuperset: () => void;
   onRemove: () => void;
 };
@@ -87,6 +90,13 @@ export function ExerciseMenu(p: Props) {
       </Row>
 
       <Row icon="repeat" label="다른 종목으로 교체" onPress={thenClose(p.onSwap)} />
+      <Row
+        icon="time-outline"
+        label="이전 기록 불러오기"
+        value={p.historyCount > 0 ? `${p.historyCount}회` : ''}
+        onPress={thenClose(p.onHistory)}
+        disabled={p.historyCount === 0}
+      />
       <Row icon="bar-chart-outline" label="기록 분석" onPress={thenClose(p.onAnalyze)} />
       <Row
         icon="link-outline"

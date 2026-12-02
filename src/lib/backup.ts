@@ -95,7 +95,8 @@ export function parseBackup(text: string): AppData {
     routines: Array.isArray(raw.routines) ? raw.routines.map(parseRoutine) : [],
     settings: {
       restSeconds: isNum(settings.restSeconds) && settings.restSeconds > 0 ? settings.restSeconds : 90,
-      unit: settings.unit === 'lb' ? 'lb' : 'kg',
+      // 무게 단위는 kg으로 고정
+      unit: 'kg',
       ...(settings.trackRpe === false ? { trackRpe: false } : {}),
     },
   };

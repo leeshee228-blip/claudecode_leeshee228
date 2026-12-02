@@ -3,11 +3,22 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { addDays, formatClock, formatDateLong, formatDuration, todayKey } from '../../lib/date';
+import { addDays, formatClock, formatDateKo, formatDateLong, formatDuration, todayKey } from '../../lib/date';
 import { uid } from '../../lib/id';
 import { recommendNext, type Recommendation } from '../../lib/progression';
 import { isLastInSuperset } from '../../lib/routines';
-import { bestE1RMBefore, formatNumber, formatSet, previousSets, prSetIds, workoutSetCount, workoutVolume } from '../../lib/stats';
+import { applyHistorySets, initialSetsFor, nextSetFor } from '../../lib/prefill';
+import {
+  bestE1RMBefore,
+  exerciseHistory,
+  formatNumber,
+  formatSet,
+  previousSets,
+  prSetIds,
+  workoutSetCount,
+  workoutVolume,
+  type HistoryPoint,
+} from '../../lib/stats';
 import type { Category, Exercise, SetEntry, Unit, WorkoutExercise } from '../../lib/types';
 import { useData, useExerciseMap } from '../../store/DataProvider';
 import { useRestTimerActions } from '../../store/RestTimer';
@@ -15,6 +26,7 @@ import { Button, Card, Empty } from '../../ui/components';
 import { choose, confirm, notify } from '../../ui/dialog';
 import { ExerciseMenu } from '../../ui/ExerciseMenu';
 import { ExercisePicker } from '../../ui/ExercisePicker';
+import { HistorySheet } from '../../ui/HistorySheet';
 import { MuscleFigure } from '../../ui/MuscleFigure';
 import { RestTimerBar } from '../../ui/RestTimerBar';
 import { SetHeader, SetRow } from '../../ui/SetRow';
@@ -40,19 +52,24 @@ export default function WorkoutScreen() {
   const insets = useSafeAreaInsets();
   const [picker, setPicker] = useState<PickerMode>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [historyFor, setHistoryFor] = useState<string | null>(null);
 
   const workout = data.workouts.find((w) => w.id === id);
   const unit = data.settings.unit;
 
   // 종목별 지난 세션 세트와 이전 최고 추정 1RM
   const history = useMemo(() => {
-    const map = new Map<string, { prev: SetEntry[] | null; best: number }>();
+    const map = new Map<string, { prev: SetEntry[] | null; best: number; past: HistoryPoint[] }>();
     if (!workout) return map;
     for (const we of workout.exercises) {
       if (map.has(we.exerciseId)) continue;
       map.set(we.exerciseId, {
         prev: previousSets(data.workouts, we.exerciseId, workout),
         best: bestE1RMBefore(data.workouts, we.exerciseId, workout),
+        // 이 운동 날짜까지의 다른 운동 기록, 최신순
+        past: exerciseHistory(data.workouts, we.exerciseId)
+          .filter((p) => p.workoutId !== workout.id && p.date <= workout.date)
+          .reverse(),
       });
     }
     return map;
@@ -80,32 +97,29 @@ export default function WorkoutScreen() {
   const wid = workout.id;
   const menuIndex = workout.exercises.findIndex((we) => we.id === menuFor);
   const menuWe = menuIndex >= 0 ? workout.exercises[menuIndex] : null;
+  const historyWe = workout.exercises.find((we) => we.id === historyFor) ?? null;
 
   const onPick = (exercise: Exercise) => {
     if (picker?.mode === 'swap') {
       dispatch({ type: 'updateWorkoutExercise', workoutId: wid, weId: picker.weId, patch: { exerciseId: exercise.id } });
       return;
     }
-    const prev = previousSets(data.workouts, exercise.id, workout);
-    const first = prev?.[0];
+    // 지난 기록의 세트 수·무게·횟수 그대로, 없으면 기본 3세트 × 종목별 기본 횟수
     dispatch({
       type: 'addWorkoutExercise',
       workoutId: wid,
       id: uid(),
       exerciseId: exercise.id,
-      firstSet: { id: uid(), weight: first?.weight ?? 0, reps: first?.reps ?? 0, done: false },
+      sets: initialSetsFor(exercise.id, exercise.category, previousSets(data.workouts, exercise.id, workout)),
     });
   };
 
   const addSet = (we: WorkoutExercise) => {
-    const last = we.sets[we.sets.length - 1];
-    const prev = history.get(we.exerciseId)?.prev?.[we.sets.length];
-    const base = last ?? prev;
     dispatch({
       type: 'addSet',
       workoutId: wid,
       weId: we.id,
-      set: { id: uid(), weight: base?.weight ?? 0, reps: base?.reps ?? 0, done: false },
+      set: nextSetFor(we.exerciseId, exMap.get(we.exerciseId)?.category, we.sets, history.get(we.exerciseId)?.prev ?? null),
     });
   };
 
@@ -241,6 +255,8 @@ export default function WorkoutScreen() {
                 inProgress ? recommendNext(history.get(we.exerciseId)?.prev ?? null, ex?.category ?? '기타', unit, we.exerciseId) : null
               }
               rpeEnabled={data.settings.trackRpe !== false}
+              past={history.get(we.exerciseId)?.past ?? []}
+              onHistory={() => setHistoryFor(we.id)}
               unit={unit}
               onApplyRec={(rec) => {
                 for (const s of we.sets) {
@@ -298,6 +314,11 @@ export default function WorkoutScreen() {
             const weId = menuWe.id;
             afterSheet(() => setPicker({ mode: 'swap', weId }));
           }}
+          historyCount={history.get(menuWe.exerciseId)?.past.length ?? 0}
+          onHistory={() => {
+            const weId = menuWe.id;
+            afterSheet(() => setHistoryFor(weId));
+          }}
           onAnalyze={() => {
             const exId = menuWe.exerciseId;
             afterSheet(() => router.push(`/exercise/${exId}`));
@@ -313,6 +334,23 @@ export default function WorkoutScreen() {
             const target = menuWe;
             afterSheet(() => removeExercise(target));
           }}
+        />
+      )}
+
+      {historyWe && (
+        <HistorySheet
+          visible
+          onClose={() => setHistoryFor(null)}
+          name={exMap.get(historyWe.exerciseId)?.name ?? '종목'}
+          points={history.get(historyWe.exerciseId)?.past ?? []}
+          onPick={(point) =>
+            dispatch({
+              type: 'replaceSets',
+              workoutId: wid,
+              weId: historyWe.id,
+              sets: applyHistorySets(historyWe.sets, point.sets),
+            })
+          }
         />
       )}
     </KeyboardAvoidingView>
@@ -331,6 +369,8 @@ type BlockProps = {
   rpeEnabled: boolean;
   unit: Unit;
   onApplyRec: (rec: Recommendation) => void;
+  past: HistoryPoint[];
+  onHistory: () => void;
   onOpen: () => void;
   onMenu: () => void;
   onAddSet: () => void;
@@ -368,6 +408,20 @@ function ExerciseBlock(p: BlockProps) {
         </Pressable>
       </View>
       {p.we.note ? <Text style={styles.exNote}>📝 {p.we.note}</Text> : null}
+      {p.past.length > 0 ? (
+        <Pressable
+          onPress={p.onHistory}
+          accessibilityRole="button"
+          accessibilityLabel={`${p.name} 날짜별 이전 기록 ${p.past.length}회 보기`}
+          style={({ pressed }) => [styles.pastRow, pressed && { backgroundColor: colors.accent }]}
+        >
+          <Ionicons name="time-outline" size={16} color={colors.textMuted} />
+          <Text style={styles.pastText} numberOfLines={1}>
+            이전 기록 {p.past.length}회 · 최근 {formatDateKo(p.past[0].date)} {p.past[0].sets.map((s) => formatSet(s)).join(', ')}
+          </Text>
+          <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
+        </Pressable>
+      ) : null}
       {showRec && rec ? (
         <View style={styles.rec}>
           <Ionicons
@@ -446,6 +500,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  pastRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: space.sm,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: 6,
+  },
+  pastText: { flex: 1, color: colors.textMuted, fontSize: 13, fontVariant: ['tabular-nums'] },
   rec: {
     flexDirection: 'row',
     alignItems: 'center',

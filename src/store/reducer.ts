@@ -13,7 +13,8 @@ export type Action =
     }
   | { type: 'updateWorkout'; id: string; patch: Partial<Pick<Workout, 'note' | 'date' | 'endedAt'>> }
   | { type: 'deleteWorkout'; id: string }
-  | { type: 'addWorkoutExercise'; workoutId: string; id: string; exerciseId: string; firstSet: SetEntry }
+  | { type: 'addWorkoutExercise'; workoutId: string; id: string; exerciseId: string; sets: SetEntry[] }
+  | { type: 'replaceSets'; workoutId: string; weId: string; sets: SetEntry[] }
   | { type: 'removeWorkoutExercise'; workoutId: string; weId: string }
   | {
       type: 'updateWorkoutExercise';
@@ -74,6 +75,18 @@ export function normalizeSupersets(exercises: WorkoutExercise[]): WorkoutExercis
   return changed ? out : exercises;
 }
 
+/**
+ * "모두 완료 처리": 체크 안 한 세트 중 실제로 채운 세트만 완료로 바꾸고 나머지는 지운다.
+ * 무게를 쓰는 종목(무게가 있는 세트가 하나라도 있음)에서 0kg 세트는 기본값 그대로 둔
+ * 빈 세트로 보고 기록에 남기지 않는다. 맨몸 운동은 횟수만 있으면 완료.
+ */
+export function completeUnchecked(sets: SetEntry[]): SetEntry[] {
+  const weighted = sets.some((s) => s.weight > 0);
+  return sets
+    .map((s) => (!s.done && s.reps > 0 && (!weighted || s.weight > 0) ? { ...s, done: true } : s))
+    .filter((s) => s.done);
+}
+
 function withExercises(w: Workout, exercises: WorkoutExercise[]): Workout {
   return { ...w, exercises: normalizeSupersets(exercises) };
 }
@@ -109,7 +122,7 @@ export function reducer(data: AppData, action: Action): AppData {
     case 'addWorkoutExercise':
       return mapWorkout(data, action.workoutId, (w) => ({
         ...w,
-        exercises: [...w.exercises, { id: action.id, exerciseId: action.exerciseId, sets: [action.firstSet] }],
+        exercises: [...w.exercises, { id: action.id, exerciseId: action.exerciseId, sets: action.sets }],
       }));
 
     case 'removeWorkoutExercise':
@@ -174,6 +187,9 @@ export function reducer(data: AppData, action: Action): AppData {
         return withExercises(w, exercises);
       });
 
+    case 'replaceSets':
+      return mapExercise(data, action.workoutId, action.weId, () => action.sets);
+
     case 'addSet':
       return mapExercise(data, action.workoutId, action.weId, (sets) => [...sets, action.set]);
 
@@ -194,7 +210,7 @@ export function reducer(data: AppData, action: Action): AppData {
             ...we,
             sets:
               action.uncheckedSets === 'complete'
-                ? we.sets.map((s) => (s.reps > 0 ? { ...s, done: true } : s)).filter((s) => s.done)
+                ? completeUnchecked(we.sets)
                 : action.uncheckedSets === 'discard'
                   ? we.sets.filter((s) => s.done)
                   : we.sets,

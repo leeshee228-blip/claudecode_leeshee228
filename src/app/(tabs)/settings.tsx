@@ -15,7 +15,7 @@ const restLabel = (s: number) => (s < 60 ? `${s}초` : s % 60 === 0 ? `${s / 60}
 
 export default function SettingsScreen() {
   const { data, dispatch } = useData();
-  const { restSeconds, unit } = data.settings;
+  const { restSeconds } = data.settings;
 
   const run = async (fn: () => Promise<void>) => {
     try {
@@ -70,16 +70,6 @@ export default function SettingsScreen() {
           ))}
         </View>
         <Text style={styles.help}>세트를 완료 체크하면 휴식 타이머가 자동으로 시작됩니다.</Text>
-      </Card>
-
-      <SectionTitle>무게 단위</SectionTitle>
-      <Card>
-        <View style={styles.chips}>
-          {(['kg', 'lb'] as const).map((u) => (
-            <Chip key={u} label={u} selected={unit === u} onPress={() => dispatch({ type: 'updateSettings', patch: { unit: u } })} />
-          ))}
-        </View>
-        <Text style={styles.help}>표시 단위만 바뀌며, 이미 입력한 숫자는 변환되지 않습니다.</Text>
       </Card>
 
       <SectionTitle>체감 강도(RPE) 기록</SectionTitle>
