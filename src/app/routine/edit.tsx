@@ -80,7 +80,7 @@ export default function RoutineEditScreen() {
             const ex = exMap.get(it.exerciseId);
             return (
               <Card key={it.id} style={styles.item}>
-                <MuscleFigure category={ex?.category ?? '기타'} size={48} />
+                <MuscleFigure category={ex?.category ?? '기타'} exerciseId={it.exerciseId} size={48} />
                 <View style={{ flex: 1, gap: 6 }}>
                   <Text style={styles.itemName} numberOfLines={1}>
                     {ex?.name ?? '(삭제된 종목)'}

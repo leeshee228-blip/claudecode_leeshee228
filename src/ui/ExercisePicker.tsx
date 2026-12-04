@@ -109,7 +109,7 @@ export function ExercisePicker({ visible, onClose, onPick }: Props) {
               onLongPress={() => confirmDelete(item)}
               style={({ pressed }) => [styles.item, pressed && { backgroundColor: colors.surfaceAlt }]}
             >
-              <MuscleFigure category={item.category} size={44} />
+              <MuscleFigure category={item.category} exerciseId={item.id} size={44} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.itemName}>{item.name}</Text>
                 <Text style={styles.itemCat}>

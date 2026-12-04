@@ -391,7 +391,7 @@ function ExerciseBlock(p: BlockProps) {
     <Card style={[styles.block, p.superset ? styles.blockSuperset : null]}>
       <View style={styles.blockHead}>
         <Pressable onPress={p.onOpen} style={styles.blockTitleWrap} accessibilityHint="운동 방법과 기록 보기">
-          <MuscleFigure category={p.category} size={44} />
+          <MuscleFigure category={p.category} exerciseId={p.we.exerciseId} size={44} />
           <View style={{ flex: 1 }}>
             {p.superset ? <Text style={styles.supersetTag}>슈퍼세트 {p.superset}</Text> : null}
             <View style={styles.blockTitleRow}>

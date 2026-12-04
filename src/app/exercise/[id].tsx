@@ -8,6 +8,7 @@ import { useData, useExerciseMap } from '../../store/DataProvider';
 import { LineChart } from '../../ui/charts';
 import { Card, Chip, Empty, SectionTitle, Stat } from '../../ui/components';
 import { ExerciseGuide } from '../../ui/ExerciseGuide';
+import { MuscleFigure } from '../../ui/MuscleFigure';
 import { colors, space } from '../../ui/theme';
 
 type Metric = 'best1RM' | 'maxWeight' | 'volume' | 'maxReps';
@@ -39,7 +40,12 @@ export default function ExerciseScreen() {
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content}>
       <Stack.Screen options={{ title: exercise?.name ?? '종목 기록' }} />
-      {exercise && <Text style={styles.category}>{exercise.category}</Text>}
+      {exercise && (
+        <View style={styles.hero}>
+          <MuscleFigure category={exercise.category} exerciseId={exercise.id} size={168} />
+          <Text style={styles.category}>{exercise.category}</Text>
+        </View>
+      )}
 
       {guide && exercise ? (
         <ExerciseGuide guide={guide} name={exercise.name} />
@@ -117,7 +123,8 @@ export default function ExerciseScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: space.lg, paddingBottom: 40 },
-  category: { color: colors.textMuted, marginBottom: space.md },
+  hero: { alignItems: 'center', gap: space.sm, marginBottom: space.md },
+  category: { color: colors.textMuted },
   row: { flexDirection: 'row' },
   customNote: { backgroundColor: colors.surfaceAlt, boxShadow: 'none' },
   customNoteText: { color: colors.textMuted, fontSize: 14 },

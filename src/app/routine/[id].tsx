@@ -96,7 +96,7 @@ export default function RoutineScreen() {
               const ex = exMap.get(it.exerciseId);
               return (
                 <Pressable key={it.id} style={styles.item} onPress={() => router.push(`/exercise/${it.exerciseId}`)}>
-                  <MuscleFigure category={ex?.category ?? '기타'} size={64} />
+                  <MuscleFigure category={ex?.category ?? '기타'} exerciseId={it.exerciseId} size={64} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.itemName}>{ex?.name ?? '(삭제된 종목)'}</Text>
                     <Text style={styles.itemSub}>

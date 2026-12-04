@@ -71,7 +71,7 @@ export default function GuideScreen() {
             onPress={() => router.push(`/exercise/${item.id}`)}
             style={({ pressed }) => [styles.item, pressed && { opacity: 0.85 }]}
           >
-            <MuscleFigure category={item.category} size={48} />
+            <MuscleFigure category={item.category} exerciseId={item.id} size={48} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={styles.itemName}>{item.name}</Text>
               <Text style={styles.itemSub} numberOfLines={1}>
